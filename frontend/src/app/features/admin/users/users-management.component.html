@@ -1,0 +1,238 @@
+<div class="admin-users-container">
+  <app-page-header
+    title="User & Access Directory"
+    subtitle="Manage employee accounts, assign organizational departments, and configure system security roles">
+    <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+      <span class="material-icons-outlined">person_add</span>
+      Add New User
+    </button>
+  </app-page-header>
+
+  @if (feedbackMessage()) {
+    <div class="alert alert-success mb-4">
+      <span class="material-icons-outlined">check_circle</span>
+      <span>{{ feedbackMessage() }}</span>
+    </div>
+  }
+  @if (errorMessage()) {
+    <div class="alert alert-danger mb-4">
+      <span class="material-icons-outlined">error_outline</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Filter Bar -->
+  <div class="card mb-4">
+    <div class="card-body filter-bar">
+      <div class="search-box">
+        <span class="material-icons-outlined search-icon">search</span>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Search by name, email..."
+          [(ngModel)]="searchQuery"
+          (input)="onFilterChange()" />
+      </div>
+
+      <div class="filter-controls">
+        <select class="form-select" [(ngModel)]="selectedRole" (change)="onFilterChange()">
+          <option value="">All Roles</option>
+          <option value="Employee">Employee</option>
+          <option value="Manager">Manager</option>
+          <option value="Finance">Finance</option>
+          <option value="Admin">Admin</option>
+        </select>
+
+        <select class="form-select" [(ngModel)]="selectedDepartmentId" (change)="onFilterChange()">
+          <option value="">All Departments</option>
+          @for (dept of departments(); track dept.id) {
+            <option [value]="dept.id">{{ dept.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  @if (loading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <span>Loading user directory...</span>
+    </div>
+  } @else if (users().length === 0) {
+    <div class="empty-state">
+      <span class="material-icons-outlined">people_outline</span>
+      <p>No user accounts found matching your query.</p>
+    </div>
+  } @else {
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Department</th>
+              <th>Assigned Role</th>
+              <th>Status</th>
+              <th>Joined Date</th>
+              <th class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of users(); track u.id) {
+              <tr>
+                <td>
+                  <div class="user-info">
+                    <div class="avatar">{{ (u.fullName || 'U').substring(0, 1) }}</div>
+                    <div>
+                      <strong>{{ u.fullName || 'No Name' }}</strong>
+                      <span class="user-sub">{{ u.email }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>{{ u.departmentName || 'N/A' }}</td>
+                <td>
+                  <span class="role-badge" [class]="(u.role || '').toLowerCase()">
+                    {{ u.role || (u.roles && u.roles[0]) || 'Employee' }}
+                  </span>
+                </td>
+                <td>
+                  @if (u.isActive) {
+                    <span class="status-indicator active">
+                      <span class="dot"></span> Active
+                    </span>
+                  } @else {
+                    <span class="status-indicator inactive">
+                      <span class="dot"></span> Inactive
+                    </span>
+                  }
+                </td>
+                <td class="font-numeric">{{ u.createdAtUtc | appDate:'utc-date' }}</td>
+                <td class="text-right">
+                  <div class="actions-group">
+                    <button
+                      type="button"
+                      class="btn btn-outline btn-sm"
+                      (click)="openEditRoleModal(u)"
+                      title="Change Role & Department">
+                      <span class="material-icons-outlined">manage_accounts</span>
+                      Edit Role
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn-icon"
+                      [class.text-danger]="u.isActive"
+                      [class.text-success]="!u.isActive"
+                      [title]="u.isActive ? 'Deactivate user' : 'Activate user'"
+                      (click)="toggleStatus(u)">
+                      <span class="material-icons-outlined">
+                        {{ u.isActive ? 'person_off' : 'how_to_reg' }}
+                      </span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: CREATE USER -->
+  @if (showCreateModal()) {
+    <div class="modal-backdrop">
+      <div class="modal-dialog">
+        <div class="modal-content card">
+          <div class="modal-header">
+            <h3>Add New Enterprise User</h3>
+            <button type="button" class="close-btn" (click)="showCreateModal.set(false)">&times;</button>
+          </div>
+          <form [formGroup]="createForm" (ngSubmit)="onCreateUser()">
+            <div class="modal-body">
+              <div class="form-group mb-3">
+                <label class="form-label required">Full Name</label>
+                <input type="text" class="form-control" formControlName="fullName" placeholder="e.g. John Doe" />
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Email Address</label>
+                <input type="email" class="form-control" formControlName="email" placeholder="john.doe@corp.com" />
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Temporary Password</label>
+                <input type="password" class="form-control" formControlName="password" placeholder="Min. 8 characters" />
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Department</label>
+                <select class="form-select" formControlName="departmentId">
+                  <option value="" disabled>Select Department</option>
+                  @for (dept of departments(); track dept.id) {
+                    <option [value]="dept.id">{{ dept.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Security Role</label>
+                <select class="form-select" formControlName="role">
+                  <option value="Employee">Employee</option>
+                  <option value="Manager">Manager</option>
+                  <option value="Finance">Finance</option>
+                  <option value="Admin">Admin</option>
+                </select>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" (click)="showCreateModal.set(false)">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="createForm.invalid || actionLoading()">
+                Create Account
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: EDIT USER ROLE & DEPT -->
+  @if (showEditModal() && selectedUser(); as user) {
+    <div class="modal-backdrop">
+      <div class="modal-dialog">
+        <div class="modal-content card">
+          <div class="modal-header">
+            <h3>Update Role: {{ user.fullName }}</h3>
+            <button type="button" class="close-btn" (click)="showEditModal.set(false)">&times;</button>
+          </div>
+          <form [formGroup]="editRoleForm" (ngSubmit)="onSaveRole()">
+            <div class="modal-body">
+              <div class="form-group mb-3">
+                <label class="form-label required">Assign Role</label>
+                <select class="form-select" formControlName="role">
+                  <option value="Employee">Employee</option>
+                  <option value="Manager">Manager</option>
+                  <option value="Finance">Finance</option>
+                  <option value="Admin">Admin</option>
+                </select>
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label">Department</label>
+                <select class="form-select" formControlName="departmentId">
+                  <option [value]="null">Keep Current ({{ user.departmentName }})</option>
+                  @for (dept of departments(); track dept.id) {
+                    <option [value]="dept.id">{{ dept.name }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" (click)="showEditModal.set(false)">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="editRoleForm.invalid || actionLoading()">
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  }
+</div>

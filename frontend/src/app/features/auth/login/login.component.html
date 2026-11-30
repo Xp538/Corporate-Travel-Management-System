@@ -1,0 +1,93 @@
+<div class="auth-page-wrapper">
+  <div class="auth-card">
+    <div class="auth-brand-header">
+      <div class="brand-icon">
+        <span class="material-icons">flight_takeoff</span>
+      </div>
+      <h1 class="brand-title">Corporate Travel Management</h1>
+      <p class="brand-subtitle">Sign in to your organizational account</p>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-danger" role="alert">
+        <span class="material-icons-outlined">error_outline</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-group">
+        <label for="email">
+          Work Email Address <span class="required-asterisk">*</span>
+        </label>
+        <input
+          id="email"
+          type="email"
+          class="form-control"
+          formControlName="email"
+          placeholder="name@corp.com"
+          autocomplete="email" />
+        @if (loginForm.get('email')?.touched && loginForm.get('email')?.errors) {
+          <div class="form-error">
+            @if (loginForm.get('email')?.errors?.['required']) { Email is required. }
+            @if (loginForm.get('email')?.errors?.['email']) { Please enter a valid email address. }
+          </div>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="password">
+          Password <span class="required-asterisk">*</span>
+        </label>
+        <input
+          id="password"
+          type="password"
+          class="form-control"
+          formControlName="password"
+          placeholder="••••••••"
+          autocomplete="current-password" />
+        @if (loginForm.get('password')?.touched && loginForm.get('password')?.errors) {
+          <div class="form-error">
+            Password is required (min 6 characters).
+          </div>
+        }
+      </div>
+
+      <button
+        type="submit"
+        class="btn btn-primary btn-block submit-btn"
+        [disabled]="loginForm.invalid || isSubmitting()">
+        @if (isSubmitting()) {
+          <span class="spinner"></span>
+          Signing in...
+        } @else {
+          <span class="material-icons-outlined">login</span>
+          Sign In
+        }
+      </button>
+    </form>
+
+    <div class="quick-accounts-section">
+      <div class="quick-accounts-title">Quick test login as seeded user:</div>
+      <div class="quick-accounts-grid">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="fillCredentials('employee1@corp.com')">
+          Alice (Employee)
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="fillCredentials('manager@corp.com')">
+          Manager
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="fillCredentials('finance@corp.com')">
+          Finance
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="fillCredentials('admin@corp.com')">
+          Admin
+        </button>
+      </div>
+    </div>
+
+    <div class="auth-card-footer">
+      <span>Don't have an account yet?</span>
+      <a routerLink="/auth/register" class="register-link">Register new employee</a>
+    </div>
+  </div>
+</div>

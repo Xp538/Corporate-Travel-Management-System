@@ -1,0 +1,144 @@
+<div class="manager-approvals-container">
+  <app-page-header
+    title="Manager Approval Queue"
+    subtitle="Review, approve, or return travel requests submitted by your team members">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="loadPendingRequests()" [disabled]="loading()">
+      <span class="material-icons-outlined">refresh</span>
+      Refresh
+    </button>
+  </app-page-header>
+
+  @if (feedbackMessage()) {
+    <div class="alert alert-success mb-4">
+      <span class="material-icons-outlined">check_circle</span>
+      <span>{{ feedbackMessage() }}</span>
+    </div>
+  }
+  @if (errorMessage()) {
+    <div class="alert alert-danger mb-4">
+      <span class="material-icons-outlined">error_outline</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- KPI Summary Cards -->
+  <div class="stats-grid mb-4">
+    <div class="stat-card">
+      <div class="stat-icon pending-icon">
+        <span class="material-icons-outlined">pending_actions</span>
+      </div>
+      <div class="stat-details">
+        <span class="stat-label">Pending Approval</span>
+        <div class="stat-value">{{ pendingRequests().length }}</div>
+        <span class="stat-sub">Requires manager action</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon budget-icon">
+        <span class="material-icons-outlined">account_balance_wallet</span>
+      </div>
+      <div class="stat-details">
+        <span class="stat-label">Total Proposed Budget</span>
+        <div class="stat-value font-numeric">{{ totalBudget() | inrCurrency }}</div>
+        <span class="stat-sub">Across pending trips</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="card mb-4">
+    <div class="card-body filter-bar">
+      <div class="search-input-wrapper">
+        <span class="material-icons-outlined search-icon">search</span>
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Search by employee name, destination..."
+          [(ngModel)]="searchQuery" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Table or Empty State -->
+  @if (loading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <span>Loading pending requests...</span>
+    </div>
+  } @else if (filteredRequests().length === 0) {
+    <app-empty-state
+      icon="task_alt"
+      title="All caught up!"
+      message="There are no travel requests waiting for manager approval at this time.">
+    </app-empty-state>
+  } @else {
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Request ID</th>
+              <th>Employee</th>
+              <th>Department</th>
+              <th>Destination</th>
+              <th>Dates</th>
+              <th>Travel Class</th>
+              <th>Estimated Budget</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (req of filteredRequests(); track req.id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/travel-requests', req.id]" class="font-mono font-semibold">
+                    #TR-{{ req.id }}
+                  </a>
+                </td>
+                <td>
+                  <div class="font-semibold">{{ req.employeeName || 'Unknown' }}</div>
+                </td>
+                <td>{{ req.departmentName || 'N/A' }}</td>
+                <td><strong>{{ req.destination }}</strong></td>
+                <td>
+                  <div class="dates-range">
+                    {{ req.departureDate | appDate:'medium' }} &rarr; {{ req.returnDate | appDate:'medium' }}
+                  </div>
+                </td>
+                <td>
+                  <span class="class-badge">{{ req.travelClass || 'Economy' }}</span>
+                </td>
+                <td class="font-numeric font-semibold">{{ req.estimatedBudget | inrCurrency }}</td>
+                <td>
+                  <div class="action-buttons">
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      (click)="openDecision(req)"
+                      title="Decide on request">
+                      Review
+                    </button>
+                    <a [routerLink]="['/travel-requests', req.id]" class="btn btn-secondary btn-sm" title="View details">
+                      View
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- DECISION MODAL -->
+  @if (selectedRequestForDecision()) {
+    <app-decision-dialog
+      title="Manager Decision"
+      [entityLabel]="'Travel Request #TR-' + selectedRequestForDecision()?.id + ' (' + selectedRequestForDecision()?.destination + ' - ' + selectedRequestForDecision()?.employeeName + ')'"
+      (decisionMade)="onDecisionMade($event)"
+      (closed)="selectedRequestForDecision.set(null)">
+    </app-decision-dialog>
+  }
+</div>

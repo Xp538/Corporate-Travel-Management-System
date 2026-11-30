@@ -1,0 +1,27 @@
+<div class="page-header-container">
+  <div class="page-header-left">
+    @if (breadcrumbs && breadcrumbs.length > 0) {
+      <nav class="breadcrumb-nav" aria-label="Breadcrumb">
+        <ol class="breadcrumb-list">
+          @for (item of breadcrumbs; track item.label; let last = $last) {
+            <li class="breadcrumb-item" [class.active]="last">
+              @if (!last && item.url) {
+                <a [routerLink]="item.url">{{ item.label }}</a>
+                <span class="separator">/</span>
+              } @else {
+                <span>{{ item.label }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </nav>
+    }
+    <h1 class="page-title">{{ title }}</h1>
+    @if (subtitle) {
+      <p class="page-subtitle">{{ subtitle }}</p>
+    }
+  </div>
+  <div class="page-header-right">
+    <ng-content></ng-content>
+  </div>
+</div>

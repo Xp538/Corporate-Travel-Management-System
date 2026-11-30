@@ -1,0 +1,12 @@
+<div class="empty-state-box">
+  <div class="empty-icon-circle">
+    <span class="material-icons-outlined">{{ icon || 'inbox' }}</span>
+  </div>
+  <h3 class="empty-title">{{ title }}</h3>
+  @if (message) {
+    <p class="empty-message">{{ message }}</p>
+  }
+  <div class="empty-action">
+    <ng-content></ng-content>
+  </div>
+</div>

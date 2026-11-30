@@ -1,0 +1,127 @@
+.reports-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.tab-nav {
+  display: flex;
+  border-bottom: 2px solid var(--color-border);
+  gap: 0.5rem;
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.15s ease;
+
+    .material-icons-outlined {
+      font-size: 18px;
+    }
+
+    &.active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+    }
+  }
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+}
+
+.stat-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+
+  .stat-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--color-text);
+    margin: 0.25rem 0;
+
+    &.text-base {
+      font-size: 1.1rem;
+    }
+  }
+
+  .stat-sub {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+  }
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+}
+
+.card-body {
+  padding: 1.25rem;
+}
+
+.progress-bar-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 140px;
+
+  .progress-bar {
+    height: 6px;
+    background: var(--color-primary);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+
+    &.over-budget {
+      background: #ef4444;
+    }
+  }
+
+  .progress-pct {
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    min-width: 40px;
+  }
+}
+
+.employee-select-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 500px;
+}

@@ -1,0 +1,270 @@
+<div class="reports-container">
+  <app-page-header
+    title="Corporate Travel Analytics & Reports"
+    subtitle="Comprehensive corporate expenditure analytics, department comparisons, and employee travel logs">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="refreshCurrentTab()" [disabled]="loading()">
+      <span class="material-icons-outlined">refresh</span>
+      Refresh Data
+    </button>
+  </app-page-header>
+
+  <!-- Sub-Tabs -->
+  <div class="tab-nav mb-4">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'costs'"
+      (click)="switchTab('costs')">
+      <span class="material-icons-outlined">query_stats</span>
+      Overall Travel Costs
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'departments'"
+      (click)="switchTab('departments')">
+      <span class="material-icons-outlined">corporate_fare</span>
+      Department Spend Analysis
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'employee'"
+      (click)="switchTab('employee')">
+      <span class="material-icons-outlined">person_search</span>
+      Employee Travel History
+    </button>
+  </div>
+
+  @if (loading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <span>Loading analytics report...</span>
+    </div>
+  } @else {
+    <!-- TAB 1: OVERALL TRAVEL COSTS -->
+    @if (activeTab() === 'costs' && travelCosts(); as costs) {
+      <!-- Cost Metrics Grid -->
+      <div class="stats-grid mb-4">
+        <div class="stat-card">
+          <span class="stat-label">Total Estimated Budget</span>
+          <div class="stat-value font-numeric">{{ costs.totalEstimatedBudget | inrCurrency }}</div>
+          <span class="stat-sub">Across {{ costs.totalRequests }} total requests</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">Approved Actual Expenses</span>
+          <div class="stat-value font-numeric text-primary">{{ costs.totalApprovedActualExpenses | inrCurrency }}</div>
+          <span class="stat-sub">{{ costs.approvedRequests }} approved &bull; {{ costs.completedRequests }} completed</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">Pending Expenses Review</span>
+          <div class="stat-value font-numeric text-warning">{{ costs.totalPendingActualExpenses | inrCurrency }}</div>
+          <span class="stat-sub">Awaiting finance approval</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">Paid Reimbursements</span>
+          <div class="stat-value font-numeric text-success">{{ costs.totalPaidReimbursements | inrCurrency }}</div>
+          <span class="stat-sub">Disbursed to employees</span>
+        </div>
+      </div>
+
+      <!-- Category Breakdown Card -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Expense Category Breakdown</h3>
+        </div>
+        <div class="card-body">
+          @if (!costs.categoryBreakdown || costs.categoryBreakdown.length === 0) {
+            <p class="text-muted text-center py-4">No itemized expense records available.</p>
+          } @else {
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Claims Count</th>
+                    <th>Total Amount</th>
+                    <th>Expenditure Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of costs.categoryBreakdown; track item.category) {
+                    <tr>
+                      <td>
+                        <strong>{{ item.category }}</strong>
+                      </td>
+                      <td>{{ item.count }}</td>
+                      <td class="font-numeric font-semibold">{{ item.totalAmount | inrCurrency }}</td>
+                      <td>
+                        <div class="progress-bar-wrapper">
+                          <div
+                            class="progress-bar"
+                            [style.width.%]="getCategoryPercentage(item.totalAmount, costs.totalApprovedActualExpenses)">
+                          </div>
+                          <span class="progress-pct">
+                            {{ getCategoryPercentage(item.totalAmount, costs.totalApprovedActualExpenses) | number:'1.0-1' }}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 2: DEPARTMENT SPEND -->
+    @if (activeTab() === 'departments' && deptSpend(); as report) {
+      <div class="stats-grid mb-4">
+        <div class="stat-card">
+          <span class="stat-label">Company-wide Estimated Budget</span>
+          <div class="stat-value font-numeric">{{ report.overallEstimatedBudget | inrCurrency }}</div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Company-wide Approved Spend</span>
+          <div class="stat-value font-numeric text-primary">{{ report.overallApprovedExpenses | inrCurrency }}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Department Spend Comparison</h3>
+        </div>
+        <div class="card-body">
+          @if (!report.departments || report.departments.length === 0) {
+            <p class="text-muted text-center py-4">No department spend records found.</p>
+          } @else {
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Department</th>
+                    <th>Total Requests</th>
+                    <th>Approved Requests</th>
+                    <th>Estimated Budget</th>
+                    <th>Approved Expenses</th>
+                    <th>Budget Utilization</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (dept of report.departments; track dept.departmentId) {
+                    <tr>
+                      <td><strong>{{ dept.departmentName || 'Department #' + dept.departmentId }}</strong></td>
+                      <td>{{ dept.totalRequests }}</td>
+                      <td>{{ dept.approvedRequests }}</td>
+                      <td class="font-numeric">{{ dept.totalEstimatedBudget | inrCurrency }}</td>
+                      <td class="font-numeric font-semibold">{{ dept.totalApprovedExpenses | inrCurrency }}</td>
+                      <td>
+                        <div class="progress-bar-wrapper">
+                          <div
+                            class="progress-bar"
+                            [class.over-budget]="getDeptUtilization(dept.totalApprovedExpenses, dept.totalEstimatedBudget) > 100"
+                            [style.width.%]="Math.min(100, getDeptUtilization(dept.totalApprovedExpenses, dept.totalEstimatedBudget))">
+                          </div>
+                          <span class="progress-pct">
+                            {{ getDeptUtilization(dept.totalApprovedExpenses, dept.totalEstimatedBudget) | number:'1.0-1' }}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- TAB 3: EMPLOYEE TRAVEL HISTORY -->
+    @if (activeTab() === 'employee') {
+      <div class="card mb-4">
+        <div class="card-body">
+          <div class="employee-select-row">
+            <label for="empSelect" class="form-label mb-0">Select Employee:</label>
+            <select id="empSelect" class="form-select" [(ngModel)]="selectedEmployeeId" (change)="onEmployeeSelected()">
+              <option value="">-- Current User / General Summary --</option>
+              @for (u of usersList(); track u.id) {
+                <option [value]="u.id">{{ u.fullName }} ({{ u.email }}) - {{ u.departmentName }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </div>
+
+      @if (employeeHistory(); as history) {
+        <div class="stats-grid mb-4">
+          <div class="stat-card">
+            <span class="stat-label">Employee</span>
+            <div class="stat-value text-base font-semibold">{{ history.employeeName || 'N/A' }}</div>
+            <span class="stat-sub">{{ history.departmentName || 'N/A' }}</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Trips Taken</span>
+            <div class="stat-value">{{ history.totalTrips }}</div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Estimated Budget</span>
+            <div class="stat-value font-numeric">{{ history.totalEstimatedBudget | inrCurrency }}</div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Approved Expenses</span>
+            <div class="stat-value font-numeric text-primary">{{ history.totalApprovedExpenses | inrCurrency }}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Travel History Trips</h3>
+          </div>
+          <div class="card-body">
+            @if (!history.trips || history.trips.length === 0) {
+              <p class="text-muted text-center py-4">No travel history trips recorded for this employee.</p>
+            } @else {
+              <div class="table-responsive">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Trip ID</th>
+                      <th>Destination</th>
+                      <th>Travel Dates</th>
+                      <th>Status</th>
+                      <th>Estimated Budget</th>
+                      <th>Approved Expenses</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (trip of history.trips; track trip.id) {
+                      <tr>
+                        <td>
+                          <a [routerLink]="['/travel-requests', trip.id]" class="font-mono font-semibold">
+                            #TR-{{ trip.id }}
+                          </a>
+                        </td>
+                        <td><strong>{{ trip.destination }}</strong></td>
+                        <td class="font-numeric">
+                          {{ trip.departureDate | appDate:'medium' }} &rarr; {{ trip.returnDate | appDate:'medium' }}
+                        </td>
+                        <td>
+                          <app-status-pill [status]="trip.status || 'Draft'"></app-status-pill>
+                        </td>
+                        <td class="font-numeric">{{ trip.estimatedBudget | inrCurrency }}</td>
+                        <td class="font-numeric font-semibold">{{ trip.approvedExpenses | inrCurrency }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

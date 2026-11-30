@@ -1,0 +1,6 @@
+@TravelManagement.Api_HostAddress = http://localhost:5078
+
+GET {{TravelManagement.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

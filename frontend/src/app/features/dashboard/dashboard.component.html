@@ -1,0 +1,207 @@
+<app-page-header
+  title="Corporate Travel Dashboard"
+  subtitle="Overview of your business trips, pending approval queues, and travel metrics">
+  <a routerLink="/travel-requests/new" class="btn btn-primary">
+    <span class="material-icons-outlined">add</span>
+    New Travel Request
+  </a>
+</app-page-header>
+
+<!-- Welcome Greeting Bar -->
+<div class="welcome-banner app-card">
+  <div class="welcome-text">
+    <h2>Welcome back, {{ auth.currentUser()?.fullName || 'Colleague' }}!</h2>
+    <p>
+      Signed in with <strong>{{ userPrimaryRole() }}</strong> privileges in the
+      <strong>{{ auth.currentUser()?.departmentName || 'General' }}</strong> department.
+    </p>
+  </div>
+  <div class="welcome-meta">
+    <span class="role-pill">{{ userPrimaryRole() }}</span>
+  </div>
+</div>
+
+<!-- Executive Cost Metrics (Only for Manager, Finance, Admin) -->
+@if (canViewCostMetrics() && costSummary()) {
+  <div class="metrics-grid">
+    <div class="metric-card app-card">
+      <div class="metric-icon budget-icon">
+        <span class="material-icons-outlined">account_balance_wallet</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-label">Total Allocated Budget</span>
+        <span class="metric-value">{{ costSummary()?.totalEstimatedBudget | inrCurrency }}</span>
+        <span class="metric-sub">{{ costSummary()?.approvedRequests }} approved trips</span>
+      </div>
+    </div>
+
+    <div class="metric-card app-card">
+      <div class="metric-icon expense-icon">
+        <span class="material-icons-outlined">receipt_long</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-label">Approved Actual Spend</span>
+        <span class="metric-value">{{ costSummary()?.totalApprovedActualExpenses | inrCurrency }}</span>
+        <span class="metric-sub">Verified receipts</span>
+      </div>
+    </div>
+
+    <div class="metric-card app-card">
+      <div class="metric-icon pending-icon">
+        <span class="material-icons-outlined">hourglass_empty</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-label">Pending Expenses</span>
+        <span class="metric-value">{{ costSummary()?.totalPendingActualExpenses | inrCurrency }}</span>
+        <span class="metric-sub">Awaiting Finance review</span>
+      </div>
+    </div>
+
+    <div class="metric-card app-card">
+      <div class="metric-icon paid-icon">
+        <span class="material-icons-outlined">check_circle</span>
+      </div>
+      <div class="metric-info">
+        <span class="metric-label">Paid Reimbursements</span>
+        <span class="metric-value">{{ costSummary()?.totalPaidReimbursements | inrCurrency }}</span>
+        <span class="metric-sub">Processed payments</span>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Personal Trip Status Tiles -->
+<div class="trip-tiles-grid">
+  <div class="trip-tile app-card">
+    <span class="tile-number">{{ totalRequestsCount() }}</span>
+    <span class="tile-label">Total Trips Logged</span>
+  </div>
+  <div class="trip-tile app-card tile-pending">
+    <span class="tile-number">{{ pendingRequestsCount() }}</span>
+    <span class="tile-label">Pending Approval</span>
+  </div>
+  <div class="trip-tile app-card tile-approved">
+    <span class="tile-number">{{ approvedRequestsCount() }}</span>
+    <span class="tile-label">Approved Trips</span>
+  </div>
+  <div class="trip-tile app-card tile-completed">
+    <span class="tile-number">{{ completedRequestsCount() }}</span>
+    <span class="tile-label">Completed Trips</span>
+  </div>
+</div>
+
+<!-- Attention Needed Section (Manager / Finance Queue highlights) -->
+@if (attentionItems().length > 0) {
+  <div class="app-card attention-card">
+    <div class="app-card-header">
+      <div class="attention-header-title">
+        <span class="material-icons-outlined attention-badge-icon">notification_important</span>
+        <h3>Needs Your Attention</h3>
+      </div>
+      <span class="attention-count-badge">{{ attentionItems().length }} pending items</span>
+    </div>
+
+    <div class="app-table-container">
+      <table class="app-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Employee</th>
+            <th>Destination</th>
+            <th>Dates</th>
+            <th>Estimated Budget</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (req of attentionItems().slice(0, 5); track req.id) {
+            <tr>
+              <td><strong>#{{ req.id }}</strong></td>
+              <td>{{ req.employeeName || '—' }}</td>
+              <td>{{ req.destination }}</td>
+              <td>{{ req.departureDate | appDate }} - {{ req.returnDate | appDate }}</td>
+              <td><strong>{{ req.estimatedBudget | inrCurrency }}</strong></td>
+              <td><app-status-pill [status]="req.status"></app-status-pill></td>
+              <td>
+                @if (auth.isManager() && req.status === 'PendingManagerApproval') {
+                  <a routerLink="/manager/approvals" class="btn btn-primary btn-sm">Review</a>
+                } @else if (auth.isFinance() && req.status === 'PendingFinanceApproval') {
+                  <a routerLink="/finance/approvals" class="btn btn-primary btn-sm">Review</a>
+                } @else {
+                  <a [routerLink]="['/travel-requests', req.id]" class="btn btn-secondary btn-sm">View</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+<!-- Recent Travel Requests Table -->
+<div class="app-card">
+  <div class="app-card-header">
+    <h3>Recent Travel Requests</h3>
+    <a routerLink="/travel-requests" class="btn btn-secondary btn-sm">
+      View All Trips
+      <span class="material-icons-outlined">arrow_forward</span>
+    </a>
+  </div>
+
+  @if (isLoading()) {
+    <div style="padding: 2rem; text-align: center; color: var(--color-text-muted);">
+      Loading recent travel requests...
+    </div>
+  } @else if (requests().length === 0) {
+    <app-empty-state
+      icon="flight_takeoff"
+      title="No travel requests yet"
+      message="You have not created any corporate travel requests yet. Click below to start planning your first trip.">
+      <a routerLink="/travel-requests/new" class="btn btn-primary">
+        <span class="material-icons-outlined">add</span>
+        Create First Request
+      </a>
+    </app-empty-state>
+  } @else {
+    <div class="app-table-container">
+      <table class="app-table">
+        <thead>
+          <tr>
+            <th>Request ID</th>
+            <th>Destination</th>
+            <th>Travel Class</th>
+            <th>Travel Dates</th>
+            <th>Estimated Budget</th>
+            <th>Status</th>
+            <th style="text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (req of recentRequests(); track req.id) {
+            <tr>
+              <td><strong>#{{ req.id }}</strong></td>
+              <td>
+                <div style="font-weight: 600;">{{ req.destination }}</div>
+                @if (req.employeeName && req.employeeName !== auth.currentUser()?.fullName) {
+                  <div style="font-size: 0.75rem; color: var(--color-text-muted);">{{ req.employeeName }}</div>
+                }
+              </td>
+              <td>{{ req.travelClass || 'Economy' }}</td>
+              <td>{{ req.departureDate | appDate }} → {{ req.returnDate | appDate }}</td>
+              <td><strong>{{ req.estimatedBudget | inrCurrency }}</strong></td>
+              <td><app-status-pill [status]="req.status"></app-status-pill></td>
+              <td style="text-align: right;">
+                <a [routerLink]="['/travel-requests', req.id]" class="btn btn-secondary btn-sm">
+                  <span class="material-icons-outlined">visibility</span>
+                  Details
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

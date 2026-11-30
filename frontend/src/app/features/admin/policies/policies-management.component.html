@@ -1,0 +1,193 @@
+<div class="admin-policies-container">
+  <app-page-header
+    title="Corporate Travel Policies"
+    subtitle="Configure department budget ceilings, permissible travel flight classes, and compliance boundaries">
+    <button type="button" class="btn btn-primary" (click)="openCreateModal()">
+      <span class="material-icons-outlined">add</span>
+      Create Policy
+    </button>
+  </app-page-header>
+
+  @if (feedbackMessage()) {
+    <div class="alert alert-success mb-4">
+      <span class="material-icons-outlined">check_circle</span>
+      <span>{{ feedbackMessage() }}</span>
+    </div>
+  }
+  @if (errorMessage()) {
+    <div class="alert alert-danger mb-4">
+      <span class="material-icons-outlined">error_outline</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <span>Loading travel policies...</span>
+    </div>
+  } @else if (policies().length === 0) {
+    <div class="empty-state">
+      <span class="material-icons-outlined">policy</span>
+      <p>No travel policies configured. Click 'Create Policy' to establish company limits.</p>
+    </div>
+  } @else {
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Scope / Department</th>
+              <th>Max Budget Ceiling</th>
+              <th>Permitted Travel Classes</th>
+              <th>Status</th>
+              <th>Last Updated</th>
+              <th class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of policies(); track p.id) {
+              <tr>
+                <td>
+                  <strong>{{ p.departmentName || 'Global Default Policy' }}</strong>
+                  @if (!p.departmentId) {
+                    <span class="default-badge">Company Fallback</span>
+                  }
+                </td>
+                <td class="font-numeric font-semibold">{{ p.maximumEstimatedBudget | inrCurrency }}</td>
+                <td>
+                  <div class="class-tags-group">
+                    @for (cls of p.allowedClasses; track cls) {
+                      <span class="class-pill">{{ cls }}</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  @if (p.isActive) {
+                    <span class="status-indicator active"><span class="dot"></span> Active</span>
+                  } @else {
+                    <span class="status-indicator inactive"><span class="dot"></span> Inactive</span>
+                  }
+                </td>
+                <td class="font-numeric">{{ p.updatedAtUtc | appDate:'utc' }}</td>
+                <td class="text-right">
+                  <button type="button" class="btn btn-outline btn-sm" (click)="openEditModal(p)">
+                    <span class="material-icons-outlined">edit</span>
+                    Edit Policy
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: CREATE POLICY -->
+  @if (showCreateModal()) {
+    <div class="modal-backdrop">
+      <div class="modal-dialog">
+        <div class="modal-content card">
+          <div class="modal-header">
+            <h3>Create Travel Policy</h3>
+            <button type="button" class="close-btn" (click)="showCreateModal.set(false)">&times;</button>
+          </div>
+          <form [formGroup]="createForm" (ngSubmit)="onCreatePolicy()">
+            <div class="modal-body">
+              <div class="form-group mb-3">
+                <label class="form-label">Department</label>
+                <select class="form-select" formControlName="departmentId">
+                  <option [value]="null">Global Default (No specific department)</option>
+                  @for (dept of departments(); track dept.id) {
+                    <option [value]="dept.id">{{ dept.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Maximum Estimated Budget (INR)</label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" step="500" min="1" class="form-control" formControlName="maximumEstimatedBudget" />
+                </div>
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Allowed Travel Classes</label>
+                <div class="checkbox-grid">
+                  @for (cls of availableClasses; track cls) {
+                    <label class="checkbox-label">
+                      <input
+                        type="checkbox"
+                        [checked]="isClassSelectedInCreate(cls)"
+                        (change)="toggleClassInCreate(cls)" />
+                      {{ cls }}
+                    </label>
+                  }
+                </div>
+              </div>
+              <div class="form-check">
+                <input type="checkbox" id="isActiveCreate" class="form-check-input" formControlName="isActive" />
+                <label for="isActiveCreate" class="form-check-label">Policy is active</label>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" (click)="showCreateModal.set(false)">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="createForm.invalid || actionLoading()">
+                Save Policy
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: EDIT POLICY -->
+  @if (showEditModal() && selectedPolicy(); as policy) {
+    <div class="modal-backdrop">
+      <div class="modal-dialog">
+        <div class="modal-content card">
+          <div class="modal-header">
+            <h3>Edit Policy: {{ policy.departmentName || 'Global Default' }}</h3>
+            <button type="button" class="close-btn" (click)="showEditModal.set(false)">&times;</button>
+          </div>
+          <form [formGroup]="editForm" (ngSubmit)="onSaveEdit()">
+            <div class="modal-body">
+              <div class="form-group mb-3">
+                <label class="form-label required">Maximum Estimated Budget (INR)</label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" step="500" min="1" class="form-control" formControlName="maximumEstimatedBudget" />
+                </div>
+              </div>
+              <div class="form-group mb-3">
+                <label class="form-label required">Allowed Travel Classes</label>
+                <div class="checkbox-grid">
+                  @for (cls of availableClasses; track cls) {
+                    <label class="checkbox-label">
+                      <input
+                        type="checkbox"
+                        [checked]="isClassSelectedInEdit(cls)"
+                        (change)="toggleClassInEdit(cls)" />
+                      {{ cls }}
+                    </label>
+                  }
+                </div>
+              </div>
+              <div class="form-check">
+                <input type="checkbox" id="isActiveEdit" class="form-check-input" formControlName="isActive" />
+                <label for="isActiveEdit" class="form-check-label">Policy is active</label>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" (click)="showEditModal.set(false)">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="editForm.invalid || actionLoading()">
+                Update Policy
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  }
+</div>

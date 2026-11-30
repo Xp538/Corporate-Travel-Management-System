@@ -1,0 +1,756 @@
+<div class="request-detail-container">
+  @if (loading()) {
+  <div class="loading-state">
+    <div class="spinner"></div>
+    <span>Loading travel request details...</span>
+  </div>
+  } @else if (request(); as req) {
+  <!-- Page Header & Top Actions -->
+  <app-page-header [title]="'Travel Request #' + req.id + ': ' + (req.destination || 'N/A')"
+    [subtitle]="'Submitted by ' + (req.employeeName || 'Employee') + ' (' + (req.departmentName || 'N/A') + ')'">
+    <div class="header-actions">
+      <button type="button" class="btn btn-secondary" routerLink="/travel-requests">
+        <span class="material-icons-outlined">arrow_back</span>
+        Back
+      </button>
+
+      <!-- Edit (Draft or Rejected) -->
+      @if (canEdit()) {
+      <button type="button" class="btn btn-outline" [routerLink]="['/travel-requests', req.id, 'edit']">
+        <span class="material-icons-outlined">edit</span>
+        Edit Request
+      </button>
+      }
+
+      <!-- Submit for Approval (Draft or Rejected) -->
+      @if (canSubmit()) {
+      <button type="button" class="btn btn-primary" (click)="onSubmitForApproval()" [disabled]="actionLoading()">
+        <span class="material-icons-outlined">send</span>
+        Submit for Approval
+      </button>
+      }
+
+      <!-- Manager Decision -->
+      @if (canManagerDecide()) {
+      <button type="button" class="btn btn-primary" (click)="openDecisionModal('manager')">
+        <span class="material-icons-outlined">fact_check</span>
+        Manager Decision
+      </button>
+      }
+
+      <!-- Finance Decision -->
+      @if (canFinanceDecide()) {
+      <button type="button" class="btn btn-primary" (click)="openDecisionModal('finance')">
+        <span class="material-icons-outlined">payments</span>
+        Finance Decision
+      </button>
+      }
+
+      <!-- Complete Request (Approved and Return Date in past/today) -->
+      @if (canMarkCompleted()) {
+      <button type="button" class="btn btn-outline" (click)="onMarkCompleted()" [disabled]="actionLoading()">
+        <span class="material-icons-outlined">check_circle</span>
+        Mark Completed
+      </button>
+      }
+
+      <!-- Cancel Request -->
+      @if (canCancel()) {
+      <button type="button" class="btn btn-danger-outline" (click)="showCancelConfirm.set(true)">
+        <span class="material-icons-outlined">cancel</span>
+        Cancel
+      </button>
+      }
+    </div>
+  </app-page-header>
+
+  <!-- Notification Alerts -->
+  @if (feedbackMessage()) {
+  <div class="alert alert-success mb-4">
+    <span class="material-icons-outlined">check_circle</span>
+    <span>{{ feedbackMessage() }}</span>
+  </div>
+  }
+  @if (errorMessage()) {
+  <div class="alert alert-danger mb-4">
+    <span class="material-icons-outlined">error_outline</span>
+    <span>{{ errorMessage() }}</span>
+  </div>
+  }
+
+  <!-- Key Metrics Strip -->
+  <div class="metrics-strip mb-4">
+    <div class="metric-cell">
+      <span class="metric-label">Status</span>
+      <div class="metric-value">
+        <app-status-pill [status]="req.status || 'Draft'"></app-status-pill>
+      </div>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Travel Dates</span>
+      <div class="metric-value">
+        <strong>{{ req.departureDate | appDate:'medium' }}</strong>
+        <span class="date-arrow">&rarr;</span>
+        <strong>{{ req.returnDate | appDate:'medium' }}</strong>
+      </div>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Estimated Budget</span>
+      <div class="metric-value font-numeric">{{ req.estimatedBudget | inrCurrency }}</div>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Travel Class</span>
+      <div class="metric-value font-semibold">{{ req.travelClass || 'Economy' }}</div>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Total Approved Expenses</span>
+      <div class="metric-value font-numeric text-success">{{ totalApprovedExpenses() | inrCurrency }}</div>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <div class="tab-nav mb-4">
+    <button type="button" class="tab-btn" [class.active]="activeTab() === 'overview'"
+      (click)="activeTab.set('overview')">
+      <span class="material-icons-outlined">info</span>
+      Overview
+    </button>
+    <button type="button" class="tab-btn" [class.active]="activeTab() === 'itinerary'"
+      (click)="activeTab.set('itinerary')">
+      <span class="material-icons-outlined">map</span>
+      Itinerary & Stays
+      @if (segmentCount() + stayCount() > 0) {
+      <span class="badge">{{ segmentCount() + stayCount() }}</span>
+      }
+    </button>
+    <button type="button" class="tab-btn" [class.active]="activeTab() === 'expenses'"
+      (click)="activeTab.set('expenses')">
+      <span class="material-icons-outlined">receipt_long</span>
+      Expenses & Receipts
+      @if (expenses().length > 0) {
+      <span class="badge">{{ expenses().length }}</span>
+      }
+    </button>
+    <button type="button" class="tab-btn" [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">
+      <span class="material-icons-outlined">history</span>
+      Approval History
+      @if (approvalHistory().length > 0) {
+      <span class="badge">{{ approvalHistory().length }}</span>
+      }
+    </button>
+  </div>
+
+  <!-- TAB CONTENT -->
+
+  <!-- TAB 1: OVERVIEW -->
+  @if (activeTab() === 'overview') {
+  <div class="overview-grid">
+    <div class="card">
+      <div class="card-header">
+        <h3>Business Purpose & Details</h3>
+      </div>
+      <div class="card-body">
+        <div class="detail-group mb-4">
+          <label class="detail-label">Purpose of Travel</label>
+          <p class="detail-text">{{ req.purpose || 'No purpose provided.' }}</p>
+        </div>
+
+        <div class="detail-row">
+          <div class="detail-col">
+            <label class="detail-label">Created At</label>
+            <span class="detail-val">{{ req.createdAtUtc | appDate:'utc' }}</span>
+          </div>
+          <div class="detail-col">
+            <label class="detail-label">Submitted At</label>
+            <span class="detail-val">{{ req.submittedAtUtc ? (req.submittedAtUtc | appDate:'utc') : 'Not yet submitted'
+              }}</span>
+          </div>
+          <div class="detail-col">
+            <label class="detail-label">Last Updated</label>
+            <span class="detail-val">{{ req.updatedAtUtc | appDate:'utc' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3>Employee & Organization</h3>
+      </div>
+      <div class="card-body">
+        <div class="user-profile-row mb-3">
+          <div class="avatar-lg">{{ (req.employeeName || 'U').substring(0, 1) }}</div>
+          <div>
+            <h4 class="user-name">{{ req.employeeName || 'Employee' }}</h4>
+            <span class="user-email">{{ req.employeeEmail || 'No email' }}</span>
+          </div>
+        </div>
+
+        <div class="meta-list">
+          <div class="meta-item">
+            <span class="meta-label">Department:</span>
+            <span class="meta-val font-semibold">{{ req.departmentName || 'N/A' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Employee ID:</span>
+            <span class="meta-val font-mono">{{ req.employeeId || 'N/A' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Destination:</span>
+            <span class="meta-val">{{ req.destination }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  }
+
+  <!-- TAB 2: ITINERARY & STAYS -->
+  @if (activeTab() === 'itinerary') {
+  <div class="itinerary-section">
+    @if (req.status !== 'Approved') {
+    <div class="alert alert-info mb-3">
+      <span class="material-icons-outlined">info</span>
+      <span>Transit segments and accommodations can only be added or modified once this travel request is <strong>Approved</strong> (current status: {{ req.status }}).</span>
+    </div>
+    }
+    <!-- Travel Segments Card -->
+    <div class="card section-card">
+      <div class="card-header section-header">
+        <div class="section-title-group">
+          <div class="section-icon-badge transit">
+            <span class="material-icons-outlined">connecting_airports</span>
+          </div>
+          <div>
+            <h3>Travel Segments <span class="count-chip">{{ itinerary()?.segments?.length || 0 }}</span></h3>
+            <span class="sub-text">Flights, trains, buses, and ground transit details.</span>
+          </div>
+        </div>
+        @if (isCreatorOrAdmin()) {
+        <button type="button" class="btn btn-secondary btn-sm"
+          [disabled]="!canManageItinerary()"
+          [title]="canManageItinerary() ? 'Add transit segment' : 'Available once the travel request is approved'"
+          (click)="openAddSegmentModal()">
+          <span class="material-icons-outlined">add</span>
+          Add Transit Segment
+        </button>
+        }
+      </div>
+
+      <div class="card-body">
+        @if (itinerary()?.segments?.length === 0) {
+        <div class="empty-state-subtle">
+          <span class="material-icons-outlined">flight</span>
+          <p>No transit segments recorded for this trip.</p>
+          @if (canManageItinerary()) {
+          <button type="button" class="btn btn-secondary btn-sm mt-2" (click)="openAddSegmentModal()">
+            Add First Segment
+          </button>
+          }
+        </div>
+        } @else {
+        <div class="segments-list">
+          @for (seg of itinerary()?.segments; track seg.id) {
+          <div class="segment-card">
+            <div class="segment-top">
+              <span class="mode-badge">
+                <span class="material-icons-outlined">
+                  {{ seg.mode === 'Flight' ? 'flight' : seg.mode === 'Train' ? 'train' : seg.mode === 'Bus' ?
+                  'directions_bus' : seg.mode === 'Car' ? 'directions_car' : 'commute' }}
+                </span>
+                {{ seg.mode }}
+              </span>
+
+              <div class="segment-top-actions">
+                @if (seg.notes) {
+                <span class="notes-chip" [title]="seg.notes">
+                  <span class="material-icons-outlined">sticky_note_2</span>
+                  {{ seg.notes }}
+                </span>
+                }
+                @if (canManageItinerary()) {
+                <button type="button" class="btn-icon text-danger" title="Delete segment"
+                  (click)="onDeleteSegment(seg.id)">
+                  <span class="material-icons-outlined">delete_outline</span>
+                </button>
+                }
+              </div>
+            </div>
+
+            <div class="segment-route">
+              <div class="route-point">
+                <span class="route-label">Origin</span>
+                <strong class="route-city">{{ seg.origin }}</strong>
+                <span class="route-time">{{ seg.departureAt | appDate:'datetime' }}</span>
+              </div>
+
+              <div class="route-connector" aria-hidden="true">
+                <span class="connector-line"></span>
+                <span class="material-icons-outlined connector-arrow">arrow_forward</span>
+                <span class="connector-line"></span>
+              </div>
+
+              <div class="route-point route-point-end">
+                <span class="route-label">Destination</span>
+                <strong class="route-city">{{ seg.destination }}</strong>
+                <span class="route-time">{{ seg.arrivalAt | appDate:'datetime' }}</span>
+              </div>
+            </div>
+          </div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+
+    <!-- Accommodation / Stays Card -->
+    <div class="card section-card">
+      <div class="card-header section-header">
+        <div class="section-title-group">
+          <div class="section-icon-badge stay">
+            <span class="material-icons-outlined">hotel</span>
+          </div>
+          <div>
+            <h3>Accommodation & Hotel Stays <span class="count-chip">{{ itinerary()?.stays?.length || 0 }}</span></h3>
+            <span class="sub-text">Lodging bookings and check-in schedules for this trip.</span>
+          </div>
+        </div>
+        @if (isCreatorOrAdmin()) {
+        <button type="button" class="btn btn-secondary btn-sm"
+          [disabled]="!canManageItinerary()"
+          [title]="canManageItinerary() ? 'Add accommodation' : 'Available once the travel request is approved'"
+          (click)="openAddStayModal()">
+          <span class="material-icons-outlined">add</span>
+          Add Accommodation
+        </button>
+        }
+      </div>
+
+      <div class="card-body">
+        @if (itinerary()?.stays?.length === 0) {
+        <div class="empty-state-subtle">
+          <span class="material-icons-outlined">hotel</span>
+          <p>No accommodations or stays recorded for this trip.</p>
+          @if (canManageItinerary()) {
+          <button type="button" class="btn btn-secondary btn-sm mt-2" (click)="openAddStayModal()">
+            Add First Accommodation
+          </button>
+          }
+        </div>
+        } @else {
+        <div class="stays-grid">
+          @for (stay of itinerary()?.stays; track stay.id) {
+          <div class="stay-card">
+            <div class="stay-header">
+              <div class="stay-title-wrap">
+                <h4 class="stay-name">{{ stay.accommodationName }}</h4>
+                @if (stay.address) {
+                <div class="stay-address">
+                  <span class="material-icons-outlined">location_on</span>
+                  <span>{{ stay.address }}</span>
+                </div>
+                }
+              </div>
+              @if (canManageItinerary()) {
+              <button type="button" class="btn-icon text-danger" title="Delete stay" (click)="onDeleteStay(stay.id)">
+                <span class="material-icons-outlined">delete_outline</span>
+              </button>
+              }
+            </div>
+
+            <div class="stay-dates">
+              <div class="stay-date-box">
+                <span class="stay-date-label">Check-in</span>
+                <span class="stay-date-val">{{ stay.checkInDate | appDate:'medium' }}</span>
+              </div>
+              <span class="material-icons-outlined stay-date-arrow">arrow_forward</span>
+              <div class="stay-date-box">
+                <span class="stay-date-label">Check-out</span>
+                <span class="stay-date-val">{{ stay.checkOutDate | appDate:'medium' }}</span>
+              </div>
+            </div>
+
+            @if (stay.notes) {
+            <div class="stay-notes">
+              <span class="material-icons-outlined">notes</span>
+              <span>{{ stay.notes }}</span>
+            </div>
+            }
+          </div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+  }
+
+  <!-- TAB 3: EXPENSES & RECEIPTS -->
+  @if (activeTab() === 'expenses') {
+  <div class="expenses-section">
+    @if (req.status !== 'Approved' && req.status !== 'Completed') {
+    <div class="alert alert-info mb-3">
+      <span class="material-icons-outlined">info</span>
+      <span>Expenses can only be logged once this travel request is <strong>Approved</strong> or <strong>Completed</strong> (current status: {{ req.status }}).</span>
+    </div>
+    }
+    <div class="card section-card">
+      <div class="card-header section-header">
+        <div class="section-title-group">
+          <div class="section-icon-badge expense">
+            <span class="material-icons-outlined">receipt_long</span>
+          </div>
+          <div>
+            <h3>Trip Expenses & Receipts <span class="count-chip">{{ expenses().length }}</span></h3>
+            <span class="sub-text">Submit expenses, attach receipts, and track reimbursement status.</span>
+          </div>
+        </div>
+        @if (isCreatorOrAdmin()) {
+        <button type="button" class="btn btn-primary btn-sm"
+          [disabled]="!canLogExpense()"
+          [title]="canLogExpense() ? 'Log expense' : 'Available once the travel request is approved'"
+          (click)="showAddExpenseModal.set(true)">
+          <span class="material-icons-outlined">add</span>
+          Log Expense
+        </button>
+        }
+      </div>
+
+      <div class="card-body">
+        @if (expenses().length === 0) {
+        <div class="empty-state-subtle">
+          <span class="material-icons-outlined">receipt</span>
+          <p>No expenses have been submitted for this request yet.</p>
+          @if (canLogExpense()) {
+          <button type="button" class="btn btn-secondary btn-sm mt-2" (click)="showAddExpenseModal.set(true)">
+            Log First Expense
+          </button>
+          }
+        </div>
+        } @else {
+        <div class="expense-list">
+          @for (exp of expenses(); track exp.id) {
+          <div class="expense-card">
+            <div class="expense-card-main">
+              <div class="expense-left">
+                <div class="expense-cat-icon">
+                  <span class="material-icons-outlined">
+                    {{ exp.category === 'Food' ? 'restaurant' : exp.category === 'Stay' ? 'hotel' : exp.category ===
+                    'Transport' ? 'local_taxi' : 'receipt_long' }}
+                  </span>
+                </div>
+                <div class="expense-info">
+                  <div class="expense-meta-top">
+                    <span class="category-tag">{{ exp.category }}</span>
+                    <span class="expense-date">{{ exp.expenseDate | appDate:'medium' }}</span>
+                  </div>
+                  <p class="expense-desc">{{ exp.description || 'No description provided' }}</p>
+                  @if (exp.financeComment) {
+                  <div class="finance-comment">
+                    <span class="material-icons-outlined">comment</span>
+                    <span>{{ exp.financeComment }}</span>
+                  </div>
+                  }
+                </div>
+              </div>
+
+              <div class="expense-right">
+                <div class="expense-amount font-numeric">{{ exp.amount | inrCurrency }}</div>
+                <div class="expense-statuses">
+                  <app-status-pill [status]="exp.status || 'PendingFinanceReview'"></app-status-pill>
+                  <span class="reimbursement-pill" [class.paid]="exp.reimbursementStatus === 'Paid'"
+                    [class.pending]="exp.reimbursementStatus === 'Pending'"
+                    [class.not-eligible]="exp.reimbursementStatus === 'NotEligible'">
+                    {{ exp.reimbursementStatus || 'NotEligible' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="expense-card-footer">
+              <div class="expense-receipt-slot">
+                @if (exp.receipt) {
+                <div class="receipt-actions">
+                  <button type="button" class="btn-receipt download"
+                    (click)="onDownloadReceipt(exp.id, exp.receipt.originalFileName || 'receipt')"
+                    title="Download {{ exp.receipt.originalFileName }}">
+                    <span class="material-icons-outlined">attach_file</span>
+                    {{ exp.receipt.originalFileName || 'Download Receipt' }}
+                  </button>
+                  @if (isCreatorOrAdmin() && exp.reimbursementStatus !== 'Paid') {
+                  <button type="button" class="btn-icon-sm text-danger" (click)="onDeleteReceipt(exp.id)"
+                    title="Remove receipt">
+                    <span class="material-icons-outlined">close</span>
+                  </button>
+                  }
+                </div>
+                } @else {
+                @if (isCreatorOrAdmin() && exp.reimbursementStatus !== 'Paid') {
+                <label class="btn-receipt upload">
+                  <span class="material-icons-outlined">upload_file</span>
+                  Upload Receipt
+                  <input type="file" (change)="onUploadReceipt(exp.id, $event)" style="display:none" />
+                </label>
+                } @else {
+                <span class="no-receipt-text">No receipt attached</span>
+                }
+                }
+              </div>
+
+              <div class="action-btn-group">
+                @if (auth.isFinance() && exp.status === 'PendingFinanceReview') {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="openExpenseDecision(exp)"
+                  title="Review Expense">
+                  Review
+                </button>
+                }
+                @if (auth.isFinance() && exp.status === 'Approved' && exp.reimbursementStatus !== 'Paid') {
+                <button type="button" class="btn btn-primary btn-sm" (click)="onMarkReimbursementPaid(exp.id)"
+                  title="Mark Paid">
+                  Mark Paid
+                </button>
+                }
+              </div>
+            </div>
+          </div>
+          }
+        </div>
+        }
+      </div>
+    </div>
+  </div>
+  }
+
+  <!-- TAB 4: APPROVAL HISTORY -->
+  @if (activeTab() === 'history') {
+  <div class="history-section card">
+    <div class="card-header">
+      <h3>Audit Trail & Approval History</h3>
+    </div>
+    <div class="card-body">
+      @if (approvalHistory().length === 0) {
+      <div class="empty-state-subtle">
+        <span class="material-icons-outlined">timeline</span>
+        <p>No approval actions have taken place yet.</p>
+      </div>
+      } @else {
+      <div class="timeline">
+        @for (action of approvalHistory(); track action.id) {
+        <div class="timeline-item" [class.rejected]="action.decision === 'Rejected'">
+          <div class="timeline-dot">
+            <span class="material-icons-outlined">
+              {{ action.decision === 'Approved' ? 'check' : action.decision === 'Rejected' ? 'close' : 'info' }}
+            </span>
+          </div>
+          <div class="timeline-content">
+            <div class="timeline-header">
+              <span class="action-title font-semibold">
+                {{ action.stage || 'Approval' }}: {{ action.decision }}
+              </span>
+              <span class="action-time">{{ action.decidedAtUtc | appDate:'utc' }}</span>
+            </div>
+            <div class="action-actor">
+              By: <strong>{{ action.approverName || 'Approver' }}</strong>
+            </div>
+            @if (action.comment) {
+            <div class="action-comment">
+              "{{ action.comment }}"
+            </div>
+            }
+          </div>
+        </div>
+        }
+      </div>
+      }
+    </div>
+  </div>
+  }
+
+  <!-- MODAL: ADD TRANSIT SEGMENT -->
+  @if (showAddSegmentModal()) {
+  <div class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-content card">
+        <div class="modal-header">
+          <h3>Add Transit Segment</h3>
+          <button type="button" class="close-btn" (click)="showAddSegmentModal.set(false)">&times;</button>
+        </div>
+        <form [formGroup]="segmentForm" (ngSubmit)="onSaveSegment()">
+          <div class="modal-body">
+            <div class="form-group mb-3">
+              <label class="form-label required">Mode</label>
+              <select class="form-select" formControlName="mode">
+                <option value="Flight">Flight</option>
+                <option value="Train">Train</option>
+                <option value="Bus">Bus</option>
+                <option value="Car">Car</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-row mb-3">
+              <div class="form-group col">
+                <label class="form-label required">Origin</label>
+                <input type="text" class="form-control" formControlName="origin" placeholder="e.g. DEL (Delhi)" />
+              </div>
+              <div class="form-group col">
+                <label class="form-label required">Destination</label>
+                <input type="text" class="form-control" formControlName="destination" placeholder="e.g. BOM (Mumbai)" />
+              </div>
+            </div>
+            <div class="form-row mb-3">
+              <div class="form-group col">
+                <label class="form-label required">Departure Time</label>
+                <input type="datetime-local" class="form-control" formControlName="departureAt" />
+              </div>
+              <div class="form-group col">
+                <label class="form-label required">Arrival Time</label>
+                <input type="datetime-local" class="form-control" formControlName="arrivalAt" />
+              </div>
+            </div>
+            <div class="form-group mb-3">
+              <label class="form-label">Notes / Booking Ref</label>
+              <input type="text" class="form-control" formControlName="notes" placeholder="e.g. AI-805, Seat 12A" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="showAddSegmentModal.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="segmentForm.invalid || actionLoading()">
+              Save Segment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  }
+
+  <!-- MODAL: ADD STAY -->
+  @if (showAddStayModal()) {
+  <div class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-content card">
+        <div class="modal-header">
+          <h3>Add Accommodation / Stay</h3>
+          <button type="button" class="close-btn" (click)="showAddStayModal.set(false)">&times;</button>
+        </div>
+        <form [formGroup]="stayForm" (ngSubmit)="onSaveStay()">
+          <div class="modal-body">
+            <div class="form-group mb-3">
+              <label class="form-label required">Accommodation Name</label>
+              <input type="text" class="form-control" formControlName="accommodationName"
+                placeholder="e.g. The Taj Mahal Palace" />
+            </div>
+            <div class="form-group mb-3">
+              <label class="form-label">Address / Location</label>
+              <input type="text" class="form-control" formControlName="address" placeholder="e.g. Colaba, Mumbai" />
+            </div>
+            <div class="form-row mb-3">
+              <div class="form-group col">
+                <label class="form-label required">Check-In Date</label>
+                <input type="date" class="form-control" formControlName="checkInDate" />
+              </div>
+              <div class="form-group col">
+                <label class="form-label required">Check-Out Date</label>
+                <input type="date" class="form-control" formControlName="checkOutDate" />
+              </div>
+            </div>
+            <div class="form-group mb-3">
+              <label class="form-label">Notes</label>
+              <input type="text" class="form-control" formControlName="notes"
+                placeholder="e.g. Deluxe Room, Confirmation #8492" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="showAddStayModal.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="stayForm.invalid || actionLoading()">
+              Save Accommodation
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  }
+
+  <!-- MODAL: LOG EXPENSE -->
+  @if (showAddExpenseModal()) {
+  <div class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-content card">
+        <div class="modal-header">
+          <h3>Log Trip Expense</h3>
+          <button type="button" class="close-btn" (click)="showAddExpenseModal.set(false)">&times;</button>
+        </div>
+        <form [formGroup]="expenseForm" (ngSubmit)="onSaveExpense()">
+          <div class="modal-body">
+            <div class="form-row mb-3">
+              <div class="form-group col">
+                <label class="form-label required">Category</label>
+                <select class="form-select" formControlName="category">
+                  <option value="Food">Food / Meals</option>
+                  <option value="Stay">Stay / Hotel</option>
+                  <option value="Transport">Transport / Taxi</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group col">
+                <label class="form-label required">Amount (INR)</label>
+                <div class="input-group">
+                  <span class="input-group-text">₹</span>
+                  <input type="number" step="10" min="1" class="form-control" formControlName="amount"
+                    placeholder="0.00" />
+                </div>
+              </div>
+            </div>
+            <div class="form-group mb-3">
+              <label class="form-label required">Expense Date</label>
+              <input type="date" class="form-control" formControlName="expenseDate" />
+            </div>
+            <div class="form-group mb-3">
+              <label class="form-label required">Description</label>
+              <textarea rows="2" class="form-control" formControlName="description"
+                placeholder="Itemized details of the expense..."></textarea>
+            </div>
+            <div class="form-group mb-3">
+              <label class="form-label">Receipt File (Optional)</label>
+              <input type="file" class="form-control" (change)="onFileSelected($event)" />
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="showAddExpenseModal.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="expenseForm.invalid || actionLoading()">
+              Submit Expense
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  }
+
+  <!-- CONFIRM DIALOG: CANCEL REQUEST -->
+  @if (showCancelConfirm()) {
+  <app-confirm-dialog [isOpen]="showCancelConfirm()" title="Cancel Travel Request?"
+    message="Are you sure you want to cancel this travel request? Once cancelled, this request cannot be re-opened."
+    confirmText="Yes, Cancel Request" (confirmed)="onCancelRequest()" (cancelled)="showCancelConfirm.set(false)">
+  </app-confirm-dialog>
+  }
+
+  <!-- DECISION DIALOG: MANAGER / FINANCE -->
+  @if (showDecisionDialog()) {
+  <app-decision-dialog
+    [title]="decisionType() === 'manager' ? 'Manager Decision on Travel Request' : 'Finance Decision on Travel Request'"
+    [entityLabel]="'Travel Request #' + req.id + ' (' + req.destination + ')'" (decisionMade)="onDecisionMade($event)"
+    (closed)="showDecisionDialog.set(false)">
+  </app-decision-dialog>
+  }
+
+  <!-- DECISION DIALOG: EXPENSE FINANCE REVIEW -->
+  @if (selectedExpenseForDecision()) {
+  <app-decision-dialog title="Finance Review on Expense"
+    [entityLabel]="'Expense #' + selectedExpenseForDecision()?.id + ': ' + selectedExpenseForDecision()?.category + ' (' + (selectedExpenseForDecision()?.amount | inrCurrency) + ')'"
+    (decisionMade)="onExpenseDecisionMade($event)" (closed)="selectedExpenseForDecision.set(null)">
+  </app-decision-dialog>
+  }
+  }
+</div>

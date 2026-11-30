@@ -1,0 +1,185 @@
+<div class="admin-audit-container">
+  <app-page-header
+    title="System Audit & Compliance Log"
+    subtitle="Immutable audit trail of all travel requests, approval decisions, financial changes, and policy modifications">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="loadLogs()" [disabled]="loading()">
+      <span class="material-icons-outlined">refresh</span>
+      Refresh Logs
+    </button>
+  </app-page-header>
+
+  <!-- Filter Controls Card -->
+  <div class="card mb-4">
+    <div class="card-body filter-bar">
+      <div class="filter-item">
+        <label class="filter-label">Entity Type:</label>
+        <select class="form-select" [(ngModel)]="selectedEntityType" (change)="onFilterChange()">
+          <option value="">All Entities</option>
+          <option value="TravelRequest">Travel Request</option>
+          <option value="Expense">Expense</option>
+          <option value="Policy">Policy</option>
+          <option value="User">User</option>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label class="filter-label">Action:</label>
+        <select class="form-select" [(ngModel)]="selectedAction" (change)="onFilterChange()">
+          <option value="">All Actions</option>
+          <option value="Create">Create</option>
+          <option value="Update">Update</option>
+          <option value="Submit">Submit</option>
+          <option value="Approve">Approve</option>
+          <option value="Reject">Reject</option>
+          <option value="Cancel">Cancel</option>
+          <option value="Complete">Complete</option>
+        </select>
+      </div>
+
+      <div class="filter-item page-size-filter">
+        <label class="filter-label">Page Size:</label>
+        <select class="form-select" [(ngModel)]="pageSize" (change)="onFilterChange()">
+          <option [value]="10">10 / page</option>
+          <option [value]="25">25 / page</option>
+          <option [value]="50">50 / page</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logs Table -->
+  @if (loading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <span>Loading audit trail...</span>
+    </div>
+  } @else if (logs().length === 0) {
+    <div class="empty-state">
+      <span class="material-icons-outlined">history</span>
+      <p>No audit log entries found matching current criteria.</p>
+    </div>
+  } @else {
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Log ID</th>
+              <th>Timestamp</th>
+              <th>Actor</th>
+              <th>Action</th>
+              <th>Entity</th>
+              <th>Description</th>
+              <th class="text-right">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (log of logs(); track log.id) {
+              <tr>
+                <td class="font-mono">#{{ log.id }}</td>
+                <td class="font-numeric">{{ log.occurredAtUtc | appDate:'utc' }}</td>
+                <td>
+                  <div>
+                    <strong>{{ log.actorName || 'System' }}</strong>
+                    @if (log.actorEmail) {
+                      <span class="actor-sub">{{ log.actorEmail }}</span>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <span class="action-tag" [class]="(log.action || '').toLowerCase()">
+                    {{ log.action }}
+                  </span>
+                </td>
+                <td>
+                  <div class="entity-badge">
+                    <span class="entity-type">{{ log.entityType }}</span>
+                    @if (log.entityId) {
+                      <span class="entity-id font-mono">#{{ log.entityId }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="log-desc">{{ log.description || '-' }}</td>
+                <td class="text-right">
+                  <button type="button" class="btn-icon" (click)="openDetail(log)" title="Inspect event">
+                    <span class="material-icons-outlined">manage_search</span>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div class="pagination-footer">
+        <span class="pagination-info">
+          Showing page {{ currentPage }} &bull; Total entries: {{ totalCount() }}
+        </span>
+        <div class="pagination-buttons">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="currentPage <= 1 || loading()"
+            (click)="prevPage()">
+            &larr; Previous
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="currentPage * pageSize >= totalCount() || loading()"
+            (click)="nextPage()">
+            Next &rarr;
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: AUDIT DETAIL -->
+  @if (selectedLog(); as log) {
+    <div class="modal-backdrop">
+      <div class="modal-dialog">
+        <div class="modal-content card">
+          <div class="modal-header">
+            <h3>Audit Event #{{ log.id }}</h3>
+            <button type="button" class="close-btn" (click)="selectedLog.set(null)">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="detail-row mb-3">
+              <span class="detail-label">Occurred At:</span>
+              <span class="detail-val">{{ log.occurredAtUtc | appDate:'utc' }}</span>
+            </div>
+            <div class="detail-row mb-3">
+              <span class="detail-label">Actor Name:</span>
+              <span class="detail-val font-semibold">{{ log.actorName || 'System Event' }}</span>
+            </div>
+            <div class="detail-row mb-3">
+              <span class="detail-label">Actor Email:</span>
+              <span class="detail-val font-mono">{{ log.actorEmail || 'N/A' }}</span>
+            </div>
+            <div class="detail-row mb-3">
+              <span class="detail-label">Actor User ID:</span>
+              <span class="detail-val font-mono">{{ log.actorUserId || 'N/A' }}</span>
+            </div>
+            <div class="detail-row mb-3">
+              <span class="detail-label">Action Performed:</span>
+              <span class="action-tag" [class]="(log.action || '').toLowerCase()">{{ log.action }}</span>
+            </div>
+            <div class="detail-row mb-3">
+              <span class="detail-label">Target Entity:</span>
+              <span class="detail-val font-semibold">{{ log.entityType }} (ID: {{ log.entityId || 'N/A' }})</span>
+            </div>
+            <div class="detail-row mb-2">
+              <span class="detail-label">Description:</span>
+              <p class="description-box">{{ log.description || 'No additional event details.' }}</p>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="selectedLog.set(null)">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

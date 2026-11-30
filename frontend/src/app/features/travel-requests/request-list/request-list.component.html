@@ -1,0 +1,148 @@
+<app-page-header title="Travel Requests" subtitle="View, track, and manage all corporate travel requests">
+  <a routerLink="/travel-requests/new" class="btn btn-primary">
+    <span class="material-icons-outlined">add</span>
+    New Travel Request
+  </a>
+</app-page-header>
+
+<!-- Filter & Search Toolbar -->
+<div class="app-card filter-card">
+  <div class="filter-grid">
+    <!-- Search Input -->
+    <div class="filter-item search-item">
+      <label>Search Destination or Employee</label>
+      <div class="search-input-wrapper">
+        <span class="material-icons-outlined search-icon">search</span>
+        <input type="text" class="form-control" [ngModel]="searchQuery()" (ngModelChange)="onSearchChange($event)"
+          placeholder="Filter by destination or employee..." />
+      </div>
+    </div>
+
+    <!-- Status Filter -->
+    <div class="filter-item">
+      <label>Status</label>
+      <select class="form-select" [(ngModel)]="selectedStatus" (change)="onFilterChange()">
+        <option value="">All Statuses</option>
+        <option [value]="RequestStatuses.Draft">Draft</option>
+        <option [value]="RequestStatuses.PendingManagerApproval">Pending Manager</option>
+        <option [value]="RequestStatuses.PendingFinanceApproval">Pending Finance</option>
+        <option [value]="RequestStatuses.Approved">Approved</option>
+        <option [value]="RequestStatuses.RejectedByManager">Rejected by Manager</option>
+        <option [value]="RequestStatuses.RejectedByFinance">Rejected by Finance</option>
+        <option [value]="RequestStatuses.Completed">Completed</option>
+        <option [value]="RequestStatuses.Cancelled">Cancelled</option>
+      </select>
+    </div>
+
+    <!-- Department Filter (for Manager/Finance/Admin) -->
+    @if (canFilterDepartment()) {
+    <div class="filter-item">
+      <label>Department</label>
+      <select class="form-select" [(ngModel)]="selectedDepartmentId" (change)="onFilterChange()">
+        <option [ngValue]="null">All Departments</option>
+        @for (dept of departments(); track dept.id) {
+        <option [ngValue]="dept.id">{{ dept.name }}</option>
+        }
+      </select>
+    </div>
+    }
+
+    <!-- Date Range Filter -->
+    <div class="filter-item">
+      <label>From Date</label>
+      <input type="date" class="form-control" [(ngModel)]="fromDate" (change)="onFilterChange()" />
+    </div>
+
+    <div class="filter-item">
+      <label>To Date</label>
+      <input type="date" class="form-control" [(ngModel)]="toDate" (change)="onFilterChange()" />
+    </div>
+  </div>
+
+  <div class="filter-actions">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="resetFilters()">
+      <span class="material-icons-outlined">restart_alt</span>
+      Reset Filters
+    </button>
+  </div>
+</div>
+
+<!-- Table of Requests -->
+<div class="app-card">
+  @if (isLoading()) {
+  <div style="padding: 2.5rem; text-align: center; color: var(--color-text-muted);">
+    Loading travel requests...
+  </div>
+  } @else if (filteredRequests().length === 0) {
+  <app-empty-state icon="travel_explore" title="No travel requests found"
+    message="No records match your selected filter criteria. Try clearing filters or create a new trip request.">
+    <a routerLink="/travel-requests/new" class="btn btn-primary">
+      <span class="material-icons-outlined">add</span>
+      Create Request
+    </a>
+  </app-empty-state>
+  } @else {
+  <div class="app-table-container">
+    <table class="app-table">
+      <thead>
+        <tr>
+          <th style="width: 70px;">ID</th>
+          @if (canFilterDepartment()) {
+          <th>Employee</th>
+          <th>Department</th>
+          }
+          <th>Destination</th>
+          <th>Travel Dates</th>
+          <th>Class</th>
+          <th>Estimated Budget</th>
+          <th>Status</th>
+          <th style="text-align: right;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (req of paginatedRequests(); track req.id) {
+        <tr>
+          <td><strong>#{{ req.id }}</strong></td>
+          @if (canFilterDepartment()) {
+          <td>{{ req.employeeName || '—' }}</td>
+          <td>{{ req.departmentName || '—' }}</td>
+          }
+          <td>
+            <span style="font-weight: 600;">{{ req.destination }}</span>
+          </td>
+          <td class="travel-dates-cell">{{ req.departureDate | appDate }} → {{ req.returnDate | appDate }}</td>
+          <td>{{ req.travelClass || 'Economy' }}</td>
+          <td><strong>{{ req.estimatedBudget | inrCurrency }}</strong></td>
+          <td><app-status-pill [status]="req.status"></app-status-pill></td>
+          <td style="text-align: right;">
+            <a [routerLink]="['/travel-requests', req.id]" class="btn btn-secondary btn-sm">
+              <span class="material-icons-outlined">visibility</span>
+              Details
+            </a>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination Bar -->
+  <div class="pagination-bar">
+    <span class="pagination-info">
+      Showing {{ paginationStart() }} - {{ paginationEnd() }} of {{ filteredRequests().length }} requests
+    </span>
+    <div class="pagination-controls">
+      <button type="button" class="btn btn-secondary btn-sm" [disabled]="currentPage() === 1" (click)="prevPage()">
+        <span class="material-icons-outlined">chevron_left</span>
+        Previous
+      </button>
+      <span class="page-number">Page {{ currentPage() }} of {{ totalPages() }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" [disabled]="currentPage() === totalPages()"
+        (click)="nextPage()">
+        Next
+        <span class="material-icons-outlined">chevron_right</span>
+      </button>
+    </div>
+  </div>
+  }
+</div>

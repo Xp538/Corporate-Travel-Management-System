@@ -1,0 +1,40 @@
+<header class="app-topbar">
+  <div class="topbar-left">
+    <button type="button" class="icon-btn toggle-btn" (click)="onToggleSidebar()" title="Toggle Sidebar">
+      <span class="material-icons-outlined">menu</span>
+    </button>
+    <a routerLink="/dashboard" class="brand-link">
+      <div class="brand-icon">
+        <span class="material-icons">flight_takeoff</span>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">Corporate Travel</span>
+        <span class="brand-subtitle">Management System</span>
+      </div>
+    </a>
+  </div>
+
+  <div class="topbar-right">
+    @if (authService.currentUser(); as user) {
+      <div class="user-info-card">
+        <div class="user-avatar">
+          {{ getUserInitials(user.fullName) }}
+        </div>
+        <div class="user-details">
+          <span class="user-name">{{ user.fullName }}</span>
+          <span class="user-meta">
+            <span class="role-badge">{{ user.roles[0] || 'Employee' }}</span>
+            @if (user.departmentName) {
+              <span class="dept-name">• {{ user.departmentName }}</span>
+            }
+          </span>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-secondary btn-sm logout-btn" (click)="logout()" title="Sign out of account">
+        <span class="material-icons-outlined">logout</span>
+        <span class="logout-label">Logout</span>
+      </button>
+    }
+  </div>
+</header>

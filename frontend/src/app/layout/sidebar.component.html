@@ -1,0 +1,28 @@
+<aside class="app-sidebar" [class.collapsed]="collapsed">
+  <nav class="sidebar-nav">
+    @for (section of visibleSections(); track section.title) {
+      <div class="nav-section">
+        @if (!collapsed && section.title) {
+          <div class="section-title">{{ section.title }}</div>
+        }
+        <ul class="nav-list">
+          @for (item of section.items; track item.route) {
+            <li class="nav-item">
+              <a
+                [routerLink]="item.route"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                class="nav-link"
+                [title]="item.label">
+                <span class="material-icons-outlined nav-icon">{{ item.icon }}</span>
+                @if (!collapsed) {
+                  <span class="nav-label">{{ item.label }}</span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </nav>
+</aside>

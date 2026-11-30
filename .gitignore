@@ -1,0 +1,53 @@
+# =========================
+# Visual Studio & .NET
+# =========================
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+
+# =========================
+# Node / Angular
+# =========================
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# =========================
+# VS Code & OS
+# =========================
+.vscode/
+.DS_Store
+Thumbs.db
+
+# =========================
+# Local Secrets & Environment Overrides
+# =========================
+appsettings.Development.json
+appsettings.*.local.json
+.env
+.env.local
+.env.*.local
+
+# =========================
+# Uploaded / Runtime Files
+# =========================
+backend/TravelManagement.Api/Storage/Receipts/*
+!backend/TravelManagement.Api/Storage/Receipts/.gitkeep
+
+# =========================
+# Local Scratch / Personal Notes
+# =========================
+Future_Enhancement.txt
+frontend/guide.txt
+backend/TravelManagement.Api/Importantinfo.txt
+PROJECT_WORKFLOW_AND_ARCHITECTURE.md
+backend/TravelManagement.Api/docs/date-validation-plan.md

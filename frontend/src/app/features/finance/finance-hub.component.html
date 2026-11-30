@@ -1,0 +1,299 @@
+<div class="finance-hub-container">
+  <app-page-header
+    title="Finance Approvals & Expense Hub"
+    subtitle="Review budget compliance for pending trips and verify expense reimbursement claims">
+    <button type="button" class="btn btn-secondary btn-sm" (click)="refreshAll()" [disabled]="loading()">
+      <span class="material-icons-outlined">refresh</span>
+      Refresh
+    </button>
+  </app-page-header>
+
+  @if (feedbackMessage()) {
+    <div class="alert alert-success mb-4">
+      <span class="material-icons-outlined">check_circle</span>
+      <span>{{ feedbackMessage() }}</span>
+    </div>
+  }
+  @if (errorMessage()) {
+    <div class="alert alert-danger mb-4">
+      <span class="material-icons-outlined">error_outline</span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- KPI Summary Cards -->
+  <div class="stats-grid mb-4">
+    <div class="stat-card">
+      <div class="stat-icon req-icon">
+        <span class="material-icons-outlined">fact_check</span>
+      </div>
+      <div class="stat-details">
+        <span class="stat-label">Requests Pending Finance</span>
+        <div class="stat-value">{{ pendingRequests().length }}</div>
+        <span class="stat-sub">Stage 2 travel authorizations</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon expense-icon">
+        <span class="material-icons-outlined">receipt_long</span>
+      </div>
+      <div class="stat-details">
+        <span class="stat-label">Expenses Pending Review</span>
+        <div class="stat-value">{{ pendingExpenses().length }}</div>
+        <span class="stat-sub">Receipt verification required</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon pay-icon">
+        <span class="material-icons-outlined">payments</span>
+      </div>
+      <div class="stat-details">
+        <span class="stat-label">Pending Reimbursements</span>
+        <div class="stat-value font-numeric">{{ totalPendingReimbursements() | inrCurrency }}</div>
+        <span class="stat-sub">{{ pendingReimbursementCount() }} claims approved for payment</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Navigation -->
+  <div class="tab-nav mb-4">
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'requests'"
+      (click)="activeTab.set('requests')">
+      <span class="material-icons-outlined">flight</span>
+      Travel Requests Queue
+      @if (pendingRequests().length > 0) {
+        <span class="badge">{{ pendingRequests().length }}</span>
+      }
+    </button>
+    <button
+      type="button"
+      class="tab-btn"
+      [class.active]="activeTab() === 'expenses'"
+      (click)="activeTab.set('expenses')">
+      <span class="material-icons-outlined">account_balance_wallet</span>
+      Expense Verification & Reimbursements
+      @if (pendingExpenses().length > 0) {
+        <span class="badge">{{ pendingExpenses().length }}</span>
+      }
+    </button>
+  </div>
+
+  <!-- TAB 1: TRAVEL REQUESTS QUEUE -->
+  @if (activeTab() === 'requests') {
+    @if (loading()) {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <span>Loading requests queue...</span>
+      </div>
+    } @else if (pendingRequests().length === 0) {
+      <app-empty-state
+        icon="task_alt"
+        title="No Pending Travel Requests"
+        message="All stage-2 travel requests have been reviewed.">
+      </app-empty-state>
+    } @else {
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Request ID</th>
+                <th>Employee</th>
+                <th>Department</th>
+                <th>Destination</th>
+                <th>Dates</th>
+                <th>Class</th>
+                <th>Estimated Budget</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (req of pendingRequests(); track req.id) {
+                <tr>
+                  <td>
+                    <a [routerLink]="['/travel-requests', req.id]" class="font-mono font-semibold">
+                      #TR-{{ req.id }}
+                    </a>
+                  </td>
+                  <td><strong>{{ req.employeeName || 'Unknown' }}</strong></td>
+                  <td>{{ req.departmentName || 'N/A' }}</td>
+                  <td><strong>{{ req.destination }}</strong></td>
+                  <td class="font-numeric">
+                    {{ req.departureDate | appDate:'medium' }} &rarr; {{ req.returnDate | appDate:'medium' }}
+                  </td>
+                  <td>
+                    <span class="class-badge">{{ req.travelClass || 'Economy' }}</span>
+                  </td>
+                  <td class="font-numeric font-semibold">{{ req.estimatedBudget | inrCurrency }}</td>
+                  <td>
+                    <div class="action-btn-group">
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        (click)="openRequestDecision(req)">
+                        Review
+                      </button>
+                      <a [routerLink]="['/travel-requests', req.id]" class="btn btn-secondary btn-sm">
+                        View
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- TAB 2: EXPENSES VERIFICATION & REIMBURSEMENTS -->
+  @if (activeTab() === 'expenses') {
+    <!-- Filter bar -->
+    <div class="card mb-4">
+      <div class="card-body filter-bar">
+        <div class="filter-group">
+          <label class="form-label mb-0 mr-2">Filter Category:</label>
+          <select class="form-select form-select-sm" [(ngModel)]="expenseCategoryFilter" style="width: 180px;">
+            <option value="">All Categories</option>
+            <option value="Food">Food / Meals</option>
+            <option value="Stay">Stay / Hotel</option>
+            <option value="Transport">Transport</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <span>Loading expenses...</span>
+      </div>
+    } @else if (filteredExpenses().length === 0) {
+      <app-empty-state
+        icon="receipt"
+        title="No Expenses Found"
+        message="No trip expenses match the current filter.">
+      </app-empty-state>
+    } @else {
+      <div class="card">
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Expense ID</th>
+                <th>Trip Ref</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Review Status</th>
+                <th>Reimbursement</th>
+                <th>Receipt</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (exp of filteredExpenses(); track exp.id) {
+                <tr>
+                  <td class="font-mono">#EX-{{ exp.id }}</td>
+                  <td>
+                    <a [routerLink]="['/travel-requests', exp.travelRequestId]" class="font-mono font-semibold">
+                      #TR-{{ exp.travelRequestId }}
+                    </a>
+                  </td>
+                  <td>
+                    <span class="category-tag">{{ exp.category }}</span>
+                  </td>
+                  <td>{{ exp.expenseDate | appDate:'medium' }}</td>
+                  <td>
+                    <div>{{ exp.description || '-' }}</div>
+                    @if (exp.financeComment) {
+                      <div class="finance-comment">
+                        <span class="material-icons-outlined">comment</span>
+                        {{ exp.financeComment }}
+                      </div>
+                    }
+                  </td>
+                  <td class="font-numeric font-semibold">{{ exp.amount | inrCurrency }}</td>
+                  <td>
+                    <app-status-pill [status]="exp.status || 'PendingFinanceReview'"></app-status-pill>
+                  </td>
+                  <td>
+                    <span
+                      class="reimbursement-pill"
+                      [class.paid]="exp.reimbursementStatus === 'Paid'"
+                      [class.pending]="exp.reimbursementStatus === 'Pending'"
+                      [class.not-eligible]="exp.reimbursementStatus === 'NotEligible'">
+                      {{ exp.reimbursementStatus || 'NotEligible' }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (exp.receipt) {
+                      <button
+                        type="button"
+                        class="btn-receipt-download"
+                        (click)="downloadReceipt(exp.id, exp.receipt.originalFileName || 'receipt')"
+                        title="Download {{ exp.receipt.originalFileName }}">
+                        <span class="material-icons-outlined">attach_file</span>
+                        View Receipt
+                      </button>
+                    } @else {
+                      <span class="text-muted text-sm">No receipt</span>
+                    }
+                  </td>
+                  <td>
+                    <div class="action-btn-group">
+                      @if (exp.status === 'PendingFinanceReview') {
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-sm"
+                          (click)="openExpenseDecision(exp)">
+                          Review
+                        </button>
+                      }
+                      @if (exp.status === 'Approved' && exp.reimbursementStatus !== 'Paid') {
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-sm"
+                          (click)="markReimbursementPaid(exp.id)">
+                          Mark Paid
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- DECISION DIALOG: TRAVEL REQUEST -->
+  @if (selectedRequestForDecision()) {
+    <app-decision-dialog
+      title="Finance Decision on Travel Request"
+      [entityLabel]="'Travel Request #TR-' + selectedRequestForDecision()?.id + ' (' + selectedRequestForDecision()?.destination + ' - ' + selectedRequestForDecision()?.employeeName + ')'"
+      (decisionMade)="onRequestDecisionMade($event)"
+      (closed)="selectedRequestForDecision.set(null)">
+    </app-decision-dialog>
+  }
+
+  <!-- DECISION DIALOG: EXPENSE -->
+  @if (selectedExpenseForDecision()) {
+    <app-decision-dialog
+      title="Finance Review on Expense"
+      [entityLabel]="'Expense #EX-' + selectedExpenseForDecision()?.id + ': ' + selectedExpenseForDecision()?.category + ' (' + (selectedExpenseForDecision()?.amount | inrCurrency) + ')'"
+      (decisionMade)="onExpenseDecisionMade($event)"
+      (closed)="selectedExpenseForDecision.set(null)">
+    </app-decision-dialog>
+  }
+</div>

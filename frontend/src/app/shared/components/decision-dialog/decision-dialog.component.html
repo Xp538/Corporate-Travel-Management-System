@@ -1,0 +1,78 @@
+@if (isOpen) {
+  <div class="dialog-backdrop" (click)="onCancel()">
+    <div class="dialog-card" (click)="$event.stopPropagation()">
+      <div class="dialog-header">
+        <h3 class="dialog-title">{{ title || 'Approval Decision' }}</h3>
+        @if (resolvedSubtitle) {
+          <p class="dialog-subtitle">{{ resolvedSubtitle }}</p>
+        }
+      </div>
+
+      <div class="dialog-body">
+        <div class="decision-toggle-group">
+          <label class="decision-option" [class.selected]="decision === 'Approved'">
+            <input
+              type="radio"
+              name="decision"
+              value="Approved"
+              [(ngModel)]="decision"
+              (change)="errorMessage = ''" />
+            <span class="material-icons-outlined text-success">check_circle</span>
+            <span>Approve</span>
+          </label>
+
+          <label class="decision-option" [class.selected]="decision === 'Rejected'">
+            <input
+              type="radio"
+              name="decision"
+              value="Rejected"
+              [(ngModel)]="decision"
+              (change)="errorMessage = ''" />
+            <span class="material-icons-outlined text-danger">cancel</span>
+            <span>Reject</span>
+          </label>
+        </div>
+
+        <div class="form-group" style="margin-top: 1rem;">
+          <label for="decisionComment">
+            Comments
+            @if (decision === 'Rejected') {
+              <span class="required-asterisk" style="color: #dc2626;">* (Required for rejection)</span>
+            } @else {
+              <span class="text-muted">(Optional)</span>
+            }
+          </label>
+          <textarea
+            id="decisionComment"
+            class="form-control"
+            rows="3"
+            [(ngModel)]="comment"
+            placeholder="Provide notes or justification..."></textarea>
+          @if (errorMessage) {
+            <div class="form-error" style="color: #dc2626; font-size: 0.8rem; margin-top: 0.25rem;">
+              {{ errorMessage }}
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-secondary btn-sm" (click)="onCancel()" [disabled]="isSubmitting">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          [ngClass]="decision === 'Rejected' ? 'btn-danger' : 'btn-primary'"
+          [disabled]="isSubmitting"
+          (click)="onSubmit()">
+          @if (isSubmitting) {
+            Submitting...
+          } @else {
+            Submit Decision
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
